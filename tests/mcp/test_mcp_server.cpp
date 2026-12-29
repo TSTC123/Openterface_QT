@@ -177,7 +177,7 @@ QString TestMcpServer::openSseSession(quint16 port, QTcpSocket*& socketOut)
     QString respStr = QString::fromUtf8(resp);
 
     // Extract sessionId from the endpoint event data
-    // Expected: "data: {\"endpoint\":\"/messages?sessionId=<uuid>\"}"
+    // Expected: "data: /messages?sessionId=<uuid>" (bare URI per MCP SSE spec)
     int sidStart = respStr.indexOf("sessionId=");
     if (sidStart < 0) return {};
     sidStart += strlen("sessionId=");
@@ -349,6 +349,10 @@ void TestMcpServer::sse_getSse_returnsEndpointEvent()
 
     QVERIFY2(respStr.contains("event: endpoint"),
              "SSE response must include 'event: endpoint'");
+    QVERIFY2(respStr.contains("data: /messages?sessionId="),
+             "Endpoint event data must be a bare URI (issue #676)");
+    QVERIFY2(!respStr.contains("\"endpoint\""),
+             "Endpoint event data must not be JSON-wrapped (issue #676)");
 
     socket->disconnectFromHost();
     QTest::qWait(300);

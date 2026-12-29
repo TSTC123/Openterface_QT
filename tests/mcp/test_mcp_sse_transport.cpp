@@ -305,6 +305,13 @@ void TestMcpSseTransport::getSse_sendsEndpointEvent()
              "Response must contain 'event: endpoint'");
     QVERIFY2(respStr.contains("/messages"),
              "Endpoint event must reference /messages path");
+    // MCP SSE spec (2024-11-05): the endpoint event's data is the bare URI.
+    // Regression guard for issue #676 — a JSON payload makes spec-compliant
+    // clients POST to the JSON text and get HTTP 404.
+    QVERIFY2(respStr.contains("data: /messages?sessionId="),
+             qPrintable("Endpoint event data must be a bare URI, got: " + respStr));
+    QVERIFY2(!respStr.contains("\"endpoint\""),
+             qPrintable("Endpoint event data must not be JSON-wrapped, got: " + respStr));
 
     socket->disconnectFromHost();
     QTest::qWait(300);
