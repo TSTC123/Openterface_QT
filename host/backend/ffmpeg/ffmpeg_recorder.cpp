@@ -322,14 +322,32 @@ bool FFmpegRecorder::SupportsRecordingStats() const
     return true;
 }
 
+namespace {
+// QImage::save(path, format, quality) encodes with `format` regardless of the
+// file extension. Derive the format from the requested path so a ".png" (or
+// ".bmp"/".webp"/".tiff") output really contains PNG (etc.) data instead of
+// JPEG bytes with a mismatched extension.
+QByteArray imageFormatForPath(const QString& filePath)
+{
+    const QString suffix = QFileInfo(filePath).suffix().toLower();
+    if (suffix == "png")                     return "PNG";
+    if (suffix == "bmp")                     return "BMP";
+    if (suffix == "webp")                    return "WEBP";
+    if (suffix == "tif" || suffix == "tiff") return "TIFF";
+    return "JPG";
+}
+} // namespace
+
 void FFmpegRecorder::TakeImage(const QString& file_path, const QImage& image)
 {
     if (image.isNull()) {
         qCWarning(log_ffmpeg_backend) << "No frame available for image capture";
         return;
     }
-    
-    if (image.save(file_path, "JPG", 90)) {
+
+    const QByteArray format = imageFormatForPath(file_path);
+    const int quality = (format == "JPG") ? 90 : -1;
+    if (image.save(file_path, format.constData(), quality)) {
         qCDebug(log_ffmpeg_backend) << "Image saved to:" << file_path;
     } else {
         qCWarning(log_ffmpeg_backend) << "Failed to save image to:" << file_path;
@@ -342,9 +360,11 @@ void FFmpegRecorder::TakeAreaImage(const QString& file_path, const QImage& image
         qCWarning(log_ffmpeg_backend) << "No frame available for area image capture";
         return;
     }
-    
+
     QImage cropped = image.copy(capture_area);
-    if (cropped.save(file_path, "JPG", 85)) {
+    const QByteArray format = imageFormatForPath(file_path);
+    const int quality = (format == "JPG") ? 85 : -1;
+    if (cropped.save(file_path, format.constData(), quality)) {
         qCDebug(log_ffmpeg_backend) << "Cropped image saved to:" << file_path;
     } else {
         qCWarning(log_ffmpeg_backend) << "Failed to save cropped image to:" << file_path;

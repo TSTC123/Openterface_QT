@@ -3036,6 +3036,21 @@ qint64 GStreamerBackendHandler::getRecordingFileSize() const
 #endif
 }
 
+namespace {
+// QImage::save(path, format, quality) encodes with `format` regardless of the
+// file extension, so derive it from the requested path to avoid writing JPEG
+// bytes into a file named *.png.
+QByteArray imageFormatForPath(const QString& filePath)
+{
+    const QString suffix = QFileInfo(filePath).suffix().toLower();
+    if (suffix == "png")                     return "PNG";
+    if (suffix == "bmp")                     return "BMP";
+    if (suffix == "webp")                    return "WEBP";
+    if (suffix == "tif" || suffix == "tiff") return "TIFF";
+    return "JPG";
+}
+} // namespace
+
 void GStreamerBackendHandler::takeImage(const QString& filePath)
 {
 #ifdef HAVE_GSTREAMER
@@ -3072,8 +3087,9 @@ void GStreamerBackendHandler::takeImage(const QString& filePath)
         return;
     }
 
-    // Save the image to file as JPEG
-    if (!image.save(filePath, "JPG", 85)) {
+    // Save the image using the encoder matching the file extension (JPEG by default)
+    const QByteArray format = imageFormatForPath(filePath);
+    if (!image.save(filePath, format.constData(), (format == "JPG") ? 85 : -1)) {
         qCWarning(log_gstreamer_backend) << "Failed to save image to" << filePath;
         return;
     }
@@ -3127,8 +3143,9 @@ void GStreamerBackendHandler::takeAreaImage(const QString& filePath, const QRect
         return;
     }
 
-    // Save the area image to file as JPEG
-    if (!areaImage.save(filePath, "JPG", 85)) {
+    // Save the area image using the encoder matching the file extension
+    const QByteArray format = imageFormatForPath(filePath);
+    if (!areaImage.save(filePath, format.constData(), (format == "JPG") ? 85 : -1)) {
         qCWarning(log_gstreamer_backend) << "Failed to save area image to" << filePath;
         return;
     }
