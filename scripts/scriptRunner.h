@@ -18,6 +18,8 @@ class ScriptRunner : public QObject {
 public:
     explicit ScriptRunner(ScriptTool* tool, ScriptExecutor* executor, QObject* parent = nullptr);
     void runTree(std::shared_ptr<ASTNode> tree, QObject* originSender = nullptr);
+    // True while a script started through runTree() has not reported completion.
+    bool isScriptRunning() const { return isRunning.load(); }
 
 signals:
     void analysisFinished(QObject* originSender, bool success);

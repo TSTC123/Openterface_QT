@@ -68,6 +68,7 @@ enum class ScriptRunWait {
     Success,
     Failed,
     Timeout,
+    Busy,
 };
 
 // ScriptRunner::runTree() analyses and executes asynchronously on a worker
@@ -82,6 +83,12 @@ enum class ScriptRunWait {
 // other callers (e.g. the script editor UI) are not mistaken for ours.
 ScriptRunWait runTreeAndWait(ScriptRunner* runner, std::shared_ptr<ASTNode> tree, int timeoutMs)
 {
+    // Another script (e.g. started from the script editor UI) is still running:
+    // runTree() would reject this one without executing anything, so report a
+    // distinct state instead of a generic "execution failed".
+    if (runner->isScriptRunning())
+        return ScriptRunWait::Busy;
+
     QEventLoop loop;
     bool done = false;
     bool success = false;
@@ -920,6 +927,8 @@ QJsonObject McpToolHandler::toolKeyboardSendKeys(const QJsonObject& args)
         switch (runTreeAndWait(m_scriptRunner, std::move(tree), 30000)) {
         case ScriptRunWait::Success:
             return textResult("Keystroke sequence executed successfully");
+        case ScriptRunWait::Busy:
+            return errorResult("Another script is already running; keystrokes were not sent. Retry once it finishes");
         case ScriptRunWait::Timeout:
             return errorResult("Keystroke sequence execution timed out after 30s");
         case ScriptRunWait::Failed:
@@ -1076,6 +1085,8 @@ QJsonObject McpToolHandler::toolExecuteScript(const QJsonObject& args)
         switch (runTreeAndWait(m_scriptRunner, std::move(tree), 60000)) {
         case ScriptRunWait::Success:
             return textResult("Script executed successfully");
+        case ScriptRunWait::Busy:
+            return errorResult("Another script is already running; this script was not executed. Retry once it finishes");
         case ScriptRunWait::Timeout:
             return errorResult("Script execution timed out after 60s");
         case ScriptRunWait::Failed:
